@@ -1,0 +1,24 @@
+schema_version = "1.0.0"
+
+id = "quadplate"
+version = "0.12.0"
+name = "QuadPlate"
+tagline = "Parametric quad-clean panels and plating on any surface"
+maintainer = "Dan Sandner <https://github.com/sandner-art>"
+type = "add-on"
+website = "https://github.com/sandner-art/quadplate"
+
+tags = ["Mesh", "Modeling", "Add Mesh"]
+
+# tested on Blender 5.2.0 and 5.2.3 (Linux)
+blender_version_min = "5.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+# no network access; files only when the user saves a report or exports (file browser)
+[permissions]
+files = "Save diagnostic reports and export FBX / glTF files"
+clipboard = "Copy diagnostic reports for bug reports"
+
+[build]
+paths_exclude_pattern = ["__pycache__/", "/.git/", "/.github/", "*.zip", "*.pyc", "/docs/", "/tools/", "/tests/", "/dist/", "/.gitignore"]

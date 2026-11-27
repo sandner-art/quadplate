@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pyo
+dist/
+*.zip
+*.blend1
+*.blend@
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Tests on every push / pull request; builds and validates the extension zip with Blender itself.
 # A tag "v<version>" also attaches the zip to a GitHub release.
-# NOTE: written without a run on GitHub yet. The test job uses the 'bpy' module from PyPI (the way the tests were
-# run during development). The build job downloads Blender from download.blender.org: check the URL on the first run.
+# The test job uses the 'bpy' module from PyPI. The build job downloads Blender from download.blender.org.
 name: build
 
 on:
@@ -45,6 +44,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     needs: test
+    permissions:
+      contents: write   # needed to attach the zip to a release
     steps:
       - uses: actions/checkout@v4
       - name: Download Blender ${{ env.BLENDER_VERSION }}
@@ -56,7 +57,7 @@ jobs:
       - name: Build and validate the extension zip
         run: |
           rm -f dist/*.zip
-          tools/build.sh "$HOME/blender/blender"
+          bash tools/build.sh "$HOME/blender/blender"
           ls -l dist
       - uses: actions/upload-artifact@v4
         with:

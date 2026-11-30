@@ -447,10 +447,11 @@ def truth_tests():
         role = np.zeros(len(res.polygons), np.int32); res.attributes['qp_part'].data.foreach_get('value', role)
         scale = float(np.ptp(Vq, axis=0).max())
         fe = ld('feature_edges')
-        with bpy.data.libraries.load(os.path.join(out, e['files']['blend'])) as (src, _dst): in_blend = set(src.objects)
+        with bpy.data.libraries.load(os.path.join(out, e['files']['blend'])) as (src, _dst):
+            in_blend = set(src.objects) if list(src.collections) == ["QP Ground Truth"] else set()
         check(r == {'FINISHED'} and all(k in e for k in req) and e['licence'] == "CC0-1.0" and e['seed'] == 7 and e['split'] == 'dev'
               and t['levels'] == 2 and t['scheme'] == 'cc' and t['limit_surface'] and e['checks']['valid'] and in_blend == {cage.name, ob.name},
-              f"truth, {name}: the manifest, the .blend ({len(in_blend)} objects) and {sum(str(v).endswith('.npy') for v in t.values())} arrays")
+              f"truth, {name}: the manifest, the .blend ({len(in_blend)} objects in its collection) and {sum(str(v).endswith('.npy') for v in t.values())} arrays")
         check(Fc == [list(p.vertices) for p in cage.data.polygons] and np.abs(Vc - world(cage, np.array([v.co[:] for v in cage.data.vertices]))).max() < 1e-6 * scale,
               f"truth, {name}: the cage is the target's cage ({len(Fc)} faces, world space)")
         check(len(Fs) == len(cf) and np.abs(Vs - Vq).max() < 1e-6 * scale and (ld('panels') == cf).all(),

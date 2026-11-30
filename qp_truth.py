@@ -7,7 +7,7 @@ Writes, into one folder, for an entry id:
   <id>.obj             the Panel Lines result as shown (world space)
   <id>_surface.obj     the subdivided surface it was built on (the target at the build level, limit surface)
   <id>_cage.obj        the cage: the target as it enters its Subdivision modifier
-  <id>.blend           the target and the result with everything unapplied (optional)
+  <id>.blend           the target and the result, nothing applied, as the collection 'QP Ground Truth' (optional)
   <id>_<field>.npy     one array per truth field:
                          creases        (k, 3) float: cage vertex a, cage vertex b, crease weight
                          feature_edges  (k, 2) int:   cage edges that are panel lines (the object's line sources)
@@ -204,10 +204,12 @@ def export_truth(context, ob, folder, model_id="", family="hard_surface_panel", 
 
 
 def _write_blend(path, objs):
-    """the objects (and what they use) in a .blend of their own, in one scene, everything unapplied"""
-    sc = bpy.data.scenes.new("QP Ground Truth")
+    """the objects (and what they use) in a .blend of their own, nothing applied, as the collection 'QP Ground Truth'
+    to append or link. Not as a scene: bpy.data.libraries.write of a Scene crashes Blender 5.2.0 and 5.2.3 (5.2.4 and
+    5.3.0 are fine)"""
+    c = bpy.data.collections.new("QP Ground Truth")
     try:
-        for o in objs: sc.collection.objects.link(o)
-        bpy.data.libraries.write(path, {sc}, fake_user=False, compress=True)
+        for o in objs: c.objects.link(o)
+        bpy.data.libraries.write(path, {c}, fake_user=True, compress=True)
     finally:
-        bpy.data.scenes.remove(sc)
+        bpy.data.collections.remove(c)

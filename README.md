@@ -223,7 +223,7 @@ the folder you choose it writes:
 | `<id>.obj` | The result as shown, in world space |
 | `<id>_surface.obj` | The subdivided surface it was built on (the target at the build level, limit surface) |
 | `<id>_cage.obj` | The cage: the target as it enters its Subdivision modifier |
-| `<id>.blend` | The target and the result in a scene of their own, nothing applied |
+| `<id>.blend` | The target and the result, nothing applied, as the collection *QP Ground Truth* (append or link it) |
 | `<id>_feature_edges.npy` | The cage edges that are panel lines, from the object's line sources and Face Angle |
 | `<id>_creases.npy`, `<id>_artist_seams.npy` | Creased cage edges with their weight; cage edges marked as seams (when there are any) |
 | `<id>_panels.npy` | For every face of the surface, the cage face it comes from (`qp_cage_face`) |
@@ -570,8 +570,8 @@ you can.
 ## Tested versions
 
 - Unreleased, Export Ground Truth: `tests/test_lines.py` (now 123 checks, 11 of them for the export) passed with
-  Blender 5.2.4 LTS and 5.3.0 as the `bpy` module, and `tests/test_custom.py` (30 checks) with 5.2.4, headless,
-  Linux x64. `tests/*_results.json` are still those of the 0.12.0 runs below.
+  Blender 5.2.0, 5.2.3 and 5.2.4 LTS and 5.3.0 as the `bpy` module, and `tests/test_custom.py` (30 checks) with
+  5.2.0, 5.2.3 and 5.2.4, headless, Linux x64. `tests/*_results.json` are still those of the 0.12.0 runs below.
 - 0.12.0 Panel Lines and Custom Mesh: `tests/test_lines.py` (112 checks) and `tests/test_custom.py` (30 checks,
   80 experiment builds) passed with Blender 5.2.3 LTS and 5.2.0 LTS as the `bpy` Python module, headless, Linux x64. Not yet run: the GUI (Sidebar drawing, Edit Mode buttons by mouse), a clean
   install of a 0.12.0 zip built with `tools/build.sh`, and the 0.4-0.11 regression suites. A smoke test of the

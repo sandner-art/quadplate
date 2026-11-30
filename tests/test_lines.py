@@ -403,9 +403,75 @@ def ui_tests():
     QP.unregister(); QP.register(); check(hasattr(bpy.types.Object, QP.NM.PROP + "_lines"), "ui: unregister / register")
 
 
+def truth_tests():
+    """Export Ground Truth: every file and truth array against what QuadPlate built"""
+    import tempfile
+    import numpy as np
+    tr = sys.modules[QP.__name__ + ".qp_truth"]
+
+    def read_obj(p):
+        V, F = [], []
+        for ln in open(p):
+            if ln.startswith('v '): V.append([float(x) for x in ln.split()[1:4]])
+            elif ln.startswith('f '): F.append([int(x) - 1 for x in ln.split()[1:]])
+        return np.array(V), F
+
+    def world(ob, P):
+        M = np.array(ob.matrix_world); return P @ M[:3, :3].T + M[:3, 3]
+
+    for name, make, mode, sources, angle in (("cube 4x4x4, two belts, a crease, seams", lambda: box(3), 'PLATES', ('qp',), 0.0),
+                                              ("monkey head, lines by angle", monkey_head, 'SKIN', (), 35.0)):
+        cage = make(); cage.location = (1.0, 2.0, 0.5)
+        if cage.modifiers.get("Subdivision") is None: cage.modifiers.new("Subdivision", 'SUBSURF').levels = 2
+        n_lines = mark(cage, lambda e: all(abs(v.co.z) < 1e-6 for v in e.verts) or all(abs(v.co.x) < 1e-6 for v in e.verts)) if 'qp' in sources else 0
+        bm = bmesh.new(); bm.from_mesh(cage.data); cw = bm.edges.layers.float.get("crease_edge") or bm.edges.layers.float.new("crease_edge")
+        n_cr = n_seam = 0
+        if mode == 'PLATES':
+            for e in bm.edges:
+                if all(abs(abs(v.co.y) - 1) < 1e-6 and abs(abs(v.co.z) - 1) < 1e-6 for v in e.verts): e[cw] = 1.0; n_cr += 1
+                if all(abs(v.co.y + 1) < 1e-6 for v in e.verts): e.seam = True; n_seam += 1
+        bm.to_mesh(cage.data); bm.free()
+        kw = dict(mode=mode, src_qp='qp' in sources, angle=math.radians(angle))
+        ob, rep = qu.create_lines(bpy.context, cage, **kw)
+        out = tempfile.mkdtemp(prefix="qp_truth_")
+        bpy.context.view_layer.objects.active = ob
+        r = getattr(bpy.ops.object, OPS + "_export_truth")(directory=out, seed=7)
+        e = json.load(open(os.path.join(out, "qp_lines_" + cage.name.lower() + "_s0007.json")))
+        t = e['truth']; ld = lambda k: np.load(os.path.join(out, t[k]))
+        req = ("id", "family", "seed", "generator_version", "split", "files", "units", "bbox", "params", "truth", "licence", "checks")
+        Vc, Fc = read_obj(os.path.join(out, t['cage'])); Vs, Fs = read_obj(os.path.join(out, e['files']['variants']['surface']))
+        Vr, Fr = read_obj(os.path.join(out, e['files']['obj']))
+        me, _ = lay.realise(cage, 2); cf = np.zeros(len(me.polygons), np.int32); me.attributes['qp_cage_face'].data.foreach_get('value', cf)
+        Vq = world(cage, np.array([v.co[:] for v in me.vertices])); bpy.data.meshes.remove(me)
+        res = ob.data; reg = np.zeros(len(res.polygons), np.int32); res.attributes['qp_region'].data.foreach_get('value', reg)
+        role = np.zeros(len(res.polygons), np.int32); res.attributes['qp_part'].data.foreach_get('value', role)
+        scale = float(np.ptp(Vq, axis=0).max())
+        fe = ld('feature_edges')
+        with bpy.data.libraries.load(os.path.join(out, e['files']['blend'])) as (src, _dst): in_blend = set(src.objects)
+        check(r == {'FINISHED'} and all(k in e for k in req) and e['licence'] == "CC0-1.0" and e['seed'] == 7 and e['split'] == 'dev'
+              and t['levels'] == 2 and t['scheme'] == 'cc' and t['limit_surface'] and e['checks']['valid'] and in_blend == {cage.name, ob.name},
+              f"truth, {name}: the manifest, the .blend ({len(in_blend)} objects) and {sum(str(v).endswith('.npy') for v in t.values())} arrays")
+        check(Fc == [list(p.vertices) for p in cage.data.polygons] and np.abs(Vc - world(cage, np.array([v.co[:] for v in cage.data.vertices]))).max() < 1e-6 * scale,
+              f"truth, {name}: the cage is the target's cage ({len(Fc)} faces, world space)")
+        check(len(Fs) == len(cf) and np.abs(Vs - Vq).max() < 1e-6 * scale and (ld('panels') == cf).all(),
+              f"truth, {name}: the surface is the one QuadPlate built on, and panels = qp_cage_face ({len(Fs)} faces)")
+        check(len(Fr) == len(res.polygons) and (ld('regions') == reg).all() and (ld('face_roles') == role).all()
+              and (('parts' in t) == (mode == 'PLATES')),
+              f"truth, {name}: regions and face roles per result face ({len(set(reg.tolist()))} regions); parts only for plates")
+        if mode == 'PLATES':
+            cr = ld('creases'); se = ld('artist_seams')
+            check(len(fe) == n_lines and len(cr) == n_cr and len(se) == n_seam and set(cr[:, 2].tolist()) == {1.0},
+                  f"truth, {name}: {len(fe)} line edges, {len(cr)} creases, {len(se)} seams, as marked")
+        else:
+            check(len(fe) == rep['cage_lines'] and 'artist_seams' not in t,
+                  f"truth, {name}: {len(fe)} line edges, as QuadPlate found them by angle")
+    reset(); bpy.ops.mesh.primitive_cube_add()
+    check(not getattr(bpy.ops.object, OPS + "_export_truth").poll(), "truth: needs a Panel Lines object")
+
+
 if __name__ == "__main__":
     print(f"QuadPlate {QP.NM.VERSION} Panel Lines tests, Blender {bpy.app.version_string}")
-    geometry_tests(); fuzz_tests(); ui_tests()
+    geometry_tests(); fuzz_tests(); ui_tests(); truth_tests()
     out = os.path.join(ROOT, "tests", "test_lines_results.json")
     with open(out, "w") as fh: json.dump(dict(blender=bpy.app.version_string, addon=QP.NM.VERSION, failed=FAILS, results=RESULTS), fh, indent=1)
     n = len([r for r in RESULTS if 'ok' in r])

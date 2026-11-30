@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Dan Sandner (https://github.com/sandner-art/quadplate)
 """v0.12 Panel Lines: settings, operators and the Sidebar panel around qp_lines (geometry) - marking cage edges as panel
 lines, building / rebuilding the plates or the grooved skin, and the validity check of the result."""
-import json, math, time
+import json, math, os, time
 import numpy as np
 import bpy, bmesh
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
@@ -12,6 +12,7 @@ from . import qp_layout as lay
 from . import qp_surface as surf
 from . import qp_diag as diag
 from . import qp_cage as qcage
+from . import qp_truth as truth
 
 _BUSY = [False]
 OUTLINE_ITEMS = [('CAGE', "As Cage", "the lines stay on the cage edges"),
@@ -550,6 +551,45 @@ class OBJECT_OT_qp_check_mesh(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class OBJECT_OT_qp_export_truth(bpy.types.Operator):
+    """Write the active Panel Lines object as one entry of a test library with known answers: the result, the
+    subdivided surface and the cage as .obj, the .blend, and a .json manifest with the truth (cage, level, lines,
+    creases, seams, panels, parts, regions) in .npy files"""
+    bl_idname = f"object.{NM.OP_PREFIX}_export_truth"
+    bl_label = "Export Ground Truth"
+    bl_options = {'REGISTER'}
+    directory: StringProperty(name="Folder", subtype='DIR_PATH', default="")
+    filter_folder: BoolProperty(default=True, options={'HIDDEN'})
+    model_id: StringProperty(name="Entry ID", default="", description="id of the entry and start of its file names (empty: the object name and seed)")
+    family: EnumProperty(name="Family", default='hard_surface_panel', items=[(f, f.replace('_', ' ').capitalize(), "") for f in truth.FAMILIES])
+    split: EnumProperty(name="Split", default='dev', items=[('dev', "Dev", "tune on it"), ('test', "Test", "report only"), ('stress', "Stress", "stress cases")])
+    seed: IntProperty(name="Seed", default=0, min=0, description="the seed the model was generated with (recorded in the manifest)")
+    licence: StringProperty(name="Licence", default="CC0-1.0")
+    blend: BoolProperty(name="Write .blend", default=True, description="the target and the result with modifiers unapplied, in a .blend of their own")
+
+    @classmethod
+    def poll(cls, context):
+        ob = context.active_object
+        return ob is not None and bool(ob.get("qp_lines")) and context.mode == 'OBJECT'
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self); return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        if not self.directory: self.report({'ERROR'}, "Export Ground Truth: choose a folder"); return {'CANCELLED'}
+        try:
+            path, e = truth.export_truth(context, context.active_object, self.directory, self.model_id, self.family, self.split,
+                                         self.seed, self.licence, blend=self.blend)
+        except (truth.TruthError, OSError) as ex:
+            self.report({'ERROR'}, str(ex)); return {'CANCELLED'}
+        c = e['checks']
+        msg = f"Ground truth '{e['id']}' written to {os.path.dirname(path)}"
+        if not c['valid']: msg += " - the result is NOT valid: " + "; ".join(c['problems'])[:120]
+        diag.log('INFO' if c['valid'] else 'WARNING', msg, self.bl_idname, context.active_object)
+        self.report({'INFO'} if c['valid'] else {'WARNING'}, msg)
+        return {'FINISHED'}
+
+
 # ------------------------------------------------------------------------------------------------ panel
 class VIEW3D_PT_qp_lines(bpy.types.Panel):
     bl_label = "Panel Lines"
@@ -614,7 +654,9 @@ class VIEW3D_PT_qp_lines(bpy.types.Panel):
         else:
             g.prop(q, "depth"); g.prop(q, "bevel"); g.prop(q, "lift"); g.prop(q, "support"); g.prop(q, "shell"); c.prop(q, "groove")
         c.prop(q, "on_invalid"); c.prop(q, "relax"); c.prop(q, "concave_clear"); c.prop(q, "smooth_angle")
-        b.operator(OBJECT_OT_qp_lines_rebuild.bl_idname, icon='FILE_REFRESH')
+        r = b.row(align=True)
+        r.operator(OBJECT_OT_qp_lines_rebuild.bl_idname, icon='FILE_REFRESH')
+        r.operator(OBJECT_OT_qp_export_truth.bl_idname, text="Ground Truth", icon='EXPORT')
         if ob.get("qp_live_error"):
             e = b.column(); e.alert = True; e.label(text=str(ob["qp_live_error"])[:90], icon='CANCEL')
         try: rep = json.loads(ob.get("qp_lines_report", "{}"))
@@ -627,4 +669,4 @@ class VIEW3D_PT_qp_lines(bpy.types.Panel):
 
 
 classes = (QuadPlateLines, MESH_OT_qp_lines_mark, MESH_OT_qp_lines_pick, OBJECT_OT_qp_lines_add, MESH_OT_qp_plate_selection, MESH_OT_qp_round_cage, OBJECT_OT_qp_edit_target, OBJECT_OT_qp_lines_rebuild,
-           OBJECT_OT_qp_check_mesh, VIEW3D_PT_qp_lines)
+           OBJECT_OT_qp_check_mesh, OBJECT_OT_qp_export_truth, VIEW3D_PT_qp_lines)

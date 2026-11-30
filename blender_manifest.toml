@@ -17,7 +17,7 @@ license = ["SPDX:GPL-3.0-or-later"]
 
 # no network access; files only when the user saves a report or exports (file browser)
 [permissions]
-files = "Save diagnostic reports and export FBX / glTF files"
+files = "Save diagnostic reports, export FBX / glTF files and ground-truth test entries"
 clipboard = "Copy diagnostic reports for bug reports"
 
 [build]

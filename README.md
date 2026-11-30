@@ -211,6 +211,34 @@ Face attributes on the result: `qp_region` (region number), `qp_part` (0 top, 1 
 3 groove floor), `qp_bad`. Materials are taken from the target faces. Finalize / Export Prep accepts the result
 like any other mesh.
 
+### Export Ground Truth (unreleased)
+
+**Ground Truth** (Panel Lines box, next to Rebuild) writes the active Panel Lines object as one entry of a test
+library: models with known answers, for scoring retopology, recovery, UV and segmentation tools against them. Into
+the folder you choose it writes:
+
+| File | Content |
+|---|---|
+| `<id>.json` | The manifest entry: id, family, seed, split, licence, all Panel Lines settings, the files, the truth and the mesh checks (manifold, watertight, zero-area and flipped faces, Euler characteristic) |
+| `<id>.obj` | The result as shown, in world space |
+| `<id>_surface.obj` | The subdivided surface it was built on (the target at the build level, limit surface) |
+| `<id>_cage.obj` | The cage: the target as it enters its Subdivision modifier |
+| `<id>.blend` | The target and the result in a scene of their own, nothing applied |
+| `<id>_feature_edges.npy` | The cage edges that are panel lines, from the object's line sources and Face Angle |
+| `<id>_creases.npy`, `<id>_artist_seams.npy` | Creased cage edges with their weight; cage edges marked as seams (when there are any) |
+| `<id>_panels.npy` | For every face of the surface, the cage face it comes from (`qp_cage_face`) |
+| `<id>_regions.npy` | For every face of the result, its region (`qp_region`); for Plates also written as `parts` |
+| `<id>_face_roles.npy` | For every face of the result, `qp_part`: 0 top, 1 rim / wall, 2 bottom / inner skin, 3 groove floor |
+
+The truth paths in the `.json` are relative to it; each `.npy` is one array (`numpy.load`). Modifiers after the
+target's Subdivision modifier are not part of the truth. A generator script can call it directly:
+`qp_truth.export_truth(context, lines_object, folder, model_id, family, split, seed, licence, params={...})`,
+where `params` records the script's own settings in the manifest.
+
+Tested in `tests/test_lines.py`, on a lined cube (Plates) and the monkey head (Skin, lines by angle): the cage,
+surface, panels, regions, roles, lines, creases and seams match what QuadPlate built, and the `.blend` holds both
+objects.
+
 ### New in 0.12.0: Custom Mesh type
 
 ![The same source on a 0.35 m cylinder: Rigid + Skirt, Full Conform, Rigid Selection](docs/images/custom_mesh.jpg)
@@ -541,6 +569,9 @@ you can.
 
 ## Tested versions
 
+- Unreleased, Export Ground Truth: `tests/test_lines.py` (now 123 checks, 11 of them for the export) passed with
+  Blender 5.2.4 LTS and 5.3.0 as the `bpy` module, and `tests/test_custom.py` (30 checks) with 5.2.4, headless,
+  Linux x64. `tests/*_results.json` are still those of the 0.12.0 runs below.
 - 0.12.0 Panel Lines and Custom Mesh: `tests/test_lines.py` (112 checks) and `tests/test_custom.py` (30 checks,
   80 experiment builds) passed with Blender 5.2.3 LTS and 5.2.0 LTS as the `bpy` Python module, headless, Linux x64. Not yet run: the GUI (Sidebar drawing, Edit Mode buttons by mouse), a clean
   install of a 0.12.0 zip built with `tools/build.sh`, and the 0.4-0.11 regression suites. A smoke test of the
@@ -573,6 +604,7 @@ qp_union.py             Union Elements: intersection curves, quad junction rows,
 qp_uv.py                UV seams by visibility / stretch, overlap repair, UV metrics
 qp_lines.py             Panel Lines geometry: lines, regions, vertex fans, plates, grooved skin, validity check
 qp_lines_ui.py          Panel Lines settings, operators and Sidebar panel
+qp_truth.py             Export Ground Truth: a Panel Lines object as a test-library entry (manifest, meshes, truth arrays)
 qp_custom.py            Custom Mesh type: source loading, rigid / conform / mixed mapping, seat, skirt
 qp_cage.py              Round Cage Loop: fit the cage (shape key) so the subdivided outline is round, holding loop, fold guard
 qp_diag.py              diagnostics log and the bug report text
